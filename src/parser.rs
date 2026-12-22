@@ -10,6 +10,9 @@ use frontmatter::parse_frontmatter;
 use ranges::{parse_snippet_line_ranges, section_end};
 use snippets::parse_snippets;
 
+/// A reserved inline source must not be interpreted or generated as a command.
+pub(crate) const RESERVED_SOURCE_PREFIX: char = '@';
+
 pub use variables::parse_variables;
 pub(crate) use variables::{
     SuggestionListError, find_placeholder_end, format_suggestion_list, parse_suggestion_list,

@@ -287,12 +287,7 @@ fn default_sources(
     // A reusable ghost default is source-like: a file-local spec decides the
     // entire layer, so config is consulted only when no local spec exists.
     for variable in &snippet.variables {
-        if !seen.insert(variable.name.clone())
-            || !matches!(
-                variable.source,
-                VariableSource::Free | VariableSource::Hint(_)
-            )
-        {
+        if !seen.insert(variable.name.clone()) || !matches!(variable.source, VariableSource::Free) {
             continue;
         }
         let default = locals
@@ -326,12 +321,7 @@ fn is_free_form_upstream(
     else {
         return false;
     };
-    // A hint is display-only guidance, so a hint placeholder is just as
-    // free-form as a plain one.
-    if !matches!(
-        variable.source,
-        VariableSource::Free | VariableSource::Hint(_)
-    ) {
+    if !matches!(variable.source, VariableSource::Free) {
         return false;
     }
     let constrained_locally = locals.get(name).is_some_and(variable_spec_constrains);
@@ -366,7 +356,8 @@ fn command_sources(
         }
         match &variable.source {
             VariableSource::Command(command) => out.push((variable.name.clone(), command.clone())),
-            VariableSource::Free | VariableSource::Hint(_) => {
+            VariableSource::Default(_) | VariableSource::Suggestions(_) => {}
+            VariableSource::Free => {
                 if let Some(command) = locals
                     .get(&variable.name)
                     .and_then(|spec| spec.command.clone())
@@ -379,7 +370,6 @@ fn command_sources(
                     out.push((variable.name.clone(), command));
                 }
             }
-            VariableSource::Default(_) | VariableSource::Suggestions(_) => {}
         }
     }
     out

@@ -991,15 +991,14 @@ default_value = "GET"
     }
 
     #[test]
-    fn variable_input_hint_deserializes() {
+    fn ignores_removed_variable_field() {
         let raw = r#"
 [variables.input]
 hint = "hello"
 "#;
         let parsed: FileConfig = toml::from_str(raw).unwrap();
         let variable = parsed.variables.get("input").unwrap();
-        assert_eq!(variable.hint.as_deref(), Some("hello"));
-        assert_eq!(variable.default, None);
+        assert_eq!(variable, &VariableInputConfig::default());
     }
 
     #[test]

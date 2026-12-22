@@ -67,7 +67,7 @@ fn spec_default_value_conflicts(
             let conflict = if spec.default_value.is_some() && matches!(name.as_str(), "file" | "directory") {
                 Some(format!("{layer} default_value for builtin variable '{name}' conflicts with its built-in suggestions"))
             } else if spec.default_value.is_some() && has_composable_source(spec) {
-                Some(format!("{layer} variable '{name}' combines default_value with default, suggestions, command, or deprecated hint"))
+                Some(format!("{layer} variable '{name}' combines default_value with default, suggestions, or command"))
             } else {
                 None
             };
@@ -77,10 +77,7 @@ fn spec_default_value_conflicts(
 }
 
 fn has_composable_source(spec: &VariableSpec) -> bool {
-    spec.default.is_some()
-        || !spec.suggestions.is_empty()
-        || spec.command.is_some()
-        || spec.hint.is_some()
+    spec.default.is_some() || !spec.suggestions.is_empty() || spec.command.is_some()
 }
 
 fn default_value_conflict(path: &Path, message: String) -> LintFinding {
@@ -264,7 +261,7 @@ fn referenced_variables(file: &FileContext) -> HashSet<String> {
         .collect()
 }
 
-pub(super) fn frontmatter_variable_lines(content: &str) -> HashMap<String, usize> {
+fn frontmatter_variable_lines(content: &str) -> HashMap<String, usize> {
     let lines: Vec<&str> = content.lines().collect();
     if lines.first().map(|line| line.trim()) != Some("---") {
         return HashMap::new();

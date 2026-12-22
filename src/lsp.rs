@@ -797,11 +797,13 @@ skip_rules = ["unused-variable", "lint/markdown-structure"]
 variables:
   unused:
     default: nope
+  local:
+    default_value: value
 ---
 ## Demo
 
 ```bash
-echo hi
+echo <@local> <@inline:?value>
 ```
 "#;
         fs::write(&file, content).unwrap();
@@ -817,11 +819,7 @@ echo hi
                 .iter()
                 .any(|finding| finding.code == lint::CODE_UNUSED_VARIABLE)
         );
-        assert!(
-            !skipped_findings
-                .iter()
-                .any(|finding| finding.code == lint::CODE_UNUSED_VARIABLE)
-        );
+        assert!(skipped_findings.is_empty(), "got {skipped_findings:?}");
         fs::remove_dir_all(&root).unwrap();
     }
 
@@ -1100,34 +1098,6 @@ mod dependent_lsp_tests {
         };
 
         assert!(items.iter().any(|item| item.label == "name"));
-    }
-
-    #[test]
-    fn frontmatter_completion_does_not_offer_deprecated_hint() {
-        let content = "---\nvariables:\n  input:\n    h\n---\n## D\n\n```bash\na\n```\n";
-        let response =
-            compute_completions(content, pos(3, 5), &empty_config_vars()).expect("completions");
-        let CompletionResponse::Array(items) = response else {
-            panic!("expected array");
-        };
-
-        assert!(!items.iter().any(|item| item.label == "hint"), "{items:?}");
-    }
-
-    #[test]
-    fn hover_marks_existing_hint_specs_as_deprecated() {
-        let content =
-            "---\nvariables:\n  input:\n    hint: guidance\n---\n## D\n\n```bash\n<@input>\n```\n";
-        let hover = compute_hover(content, pos(8, 3), &empty_config_vars()).unwrap();
-        let HoverContents::Markup(markup) = hover.contents else {
-            panic!("expected markup");
-        };
-
-        assert!(
-            markup.value.contains("hint** (deprecated)"),
-            "{}",
-            markup.value
-        );
     }
 
     #[test]

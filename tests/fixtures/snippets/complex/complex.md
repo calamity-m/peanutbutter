@@ -50,7 +50,7 @@ tar -czf <@archive:?archive.tar.gz> <@source:?.>
 ```bash
 curl -s -X <@http_method> \
      -H "Content-Type: application/json" \
-     -H "<@header_name:?Authorization>: <@header_value:@Bearer token>" \
+     -H "<@header_name:?Authorization>: <@header_value>" \
      -d '<@body:?{}>'\
      <@url>
 ```

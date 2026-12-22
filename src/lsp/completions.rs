@@ -225,9 +225,6 @@ pub(super) fn variable_spec_summary(spec: &crate::domain::VariableSpec) -> Strin
     if let Some(cmd) = &spec.command {
         parts.push(format!("command: `{cmd}`"));
     }
-    if let Some(hint) = &spec.hint {
-        parts.push(format!("hint (deprecated): `{hint}`"));
-    }
     if parts.is_empty() {
         "free-form input".to_string()
     } else {

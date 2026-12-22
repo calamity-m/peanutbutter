@@ -39,10 +39,8 @@ pub(crate) struct PromptState {
     /// Full suggestion list for the current variable (unfiltered).
     pub(crate) suggestions: Vec<String>,
     /// Semantic default shown as muted ghost text while input is empty. Enter
-    /// accepts it and Tab materializes it, unlike a display-only hint.
+    /// accepts it and Tab materializes it.
     pub(crate) ghost_default: Option<String>,
-    /// Deprecated display-only hint retained for runtime compatibility.
-    pub(crate) hint: Option<String>,
     /// Non-fatal error from the last suggestion provider call, shown in the UI.
     pub(crate) error: Option<String>,
     /// Currently highlighted row in the visible (filtered) suggestion list.
@@ -89,7 +87,6 @@ impl PromptState {
             input: String::new(),
             suggestions: Vec::new(),
             ghost_default: None,
-            hint: None,
             error: None,
             selection: None,
             dirty: BTreeSet::new(),
@@ -133,10 +130,10 @@ impl PromptState {
         }
     }
 
-    /// The single ghost display slot: defaults take precedence over hints.
+    /// Show the accepted default only while the input is empty.
     pub(crate) fn ghost_text(&self) -> Option<&str> {
         if self.input.is_empty() {
-            self.ghost_default.as_deref().or(self.hint.as_deref())
+            self.ghost_default.as_deref()
         } else {
             None
         }
@@ -434,8 +431,7 @@ pub(crate) fn load_prompt_state<P: SuggestionProvider>(
                 provider.default_value(&variable, &prompt.local_variables, &confirmed)
             }
             crate::domain::VariableSource::Command(_)
-            | crate::domain::VariableSource::Suggestions(_)
-            | crate::domain::VariableSource::Hint(_) => None,
+            | crate::domain::VariableSource::Suggestions(_) => None,
         }
         .filter(|value| !value.is_empty());
         if let Some(ghost) = ghost {
@@ -447,7 +443,6 @@ pub(crate) fn load_prompt_state<P: SuggestionProvider>(
                 .unwrap_or_default()
         }
     };
-    prompt.hint = provider.hint(&variable, &prompt.local_variables);
     prompt.error = None;
 
     let confirmed = confirmed_upstream(prompt);
@@ -584,7 +579,7 @@ pub(crate) fn render_command_text(
     template: &str,
     values: &BTreeMap<String, String>,
     active_variable: Option<&str>,
-    active_hint: Option<&str>,
+    active_default: Option<&str>,
     theme: &Theme,
 ) -> Text<'static> {
     let mut chunks = Vec::new();
@@ -603,13 +598,9 @@ pub(crate) fn render_command_text(
                         chunks.push(StyledChunk::new(value.clone(), style));
                     }
                     None => {
-                        // Empty active placeholder with a hint: show the hint
-                        // as muted ghost text instead of the raw placeholder.
-                        // The cursor stays at the placeholder start, so typing
-                        // visually replaces the hint.
-                        if is_active && let Some(hint) = active_hint {
+                        if is_active && let Some(default) = active_default {
                             chunks.push(StyledChunk::new(
-                                hint.to_string(),
+                                default.to_string(),
                                 placeholder_prompt_style(theme),
                             ));
                             continue;

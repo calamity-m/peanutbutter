@@ -2,7 +2,6 @@
 
 mod commands;
 mod dependent_refs;
-mod deprecated;
 mod frontmatter;
 mod gc;
 mod output;
@@ -55,8 +54,6 @@ pub const CODE_DUPLICATE_INLINE_COMMAND: &str = "lint/duplicate-inline-command";
 pub const CODE_INVALID_SUGGESTION_LIST: &str = "lint/invalid-suggestion-list";
 /// `default_value` is combined with a mutually exclusive input source.
 pub const CODE_DEFAULT_VALUE_CONFLICT: &str = "lint/default-value-conflict";
-/// A snippet or reusable variable spec uses the deprecated hint source.
-pub const CODE_DEPRECATED_HINT: &str = "lint/deprecated-hint";
 
 /// Runtime options for [`run`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -173,16 +170,11 @@ pub fn run<W: Write>(
         &config.variables,
         &config.paths.config_file,
     ));
-    findings.extend(deprecated::lint_config_hints(
-        &config.variables,
-        &config.paths.config_file,
-    ));
     for file in &files {
         findings.extend(frontmatter::lint_default_value_conflicts(
             file,
             &config.variables,
         ));
-        findings.extend(deprecated::lint_file_hints(file));
         findings.extend(frontmatter::lint_frontmatter_source(
             &file.path,
             &file.content,
@@ -247,9 +239,6 @@ pub fn lint_file(path: &Path, root: &Path, content: &str, config: &AppConfig) ->
         &ctx,
         &config.variables,
     ));
-    findings.extend(deprecated::lint_file_hints(&ctx));
-    // Config hint deprecations are emitted only by `run`: the LSP cannot place
-    // a config-file finding accurately inside the open Markdown document.
     findings.extend(frontmatter::lint_config_default_value_conflicts(
         &config.variables,
         &config.paths.config_file,
@@ -475,7 +464,7 @@ mod tests {
         cfg.variables.insert(
             "mixed".to_string(),
             crate::domain::VariableSpec {
-                hint: Some("guidance".to_string()),
+                default: Some("editable".to_string()),
                 ..Default::default()
             },
         );
@@ -506,120 +495,26 @@ mod tests {
     }
 
     #[test]
-    fn deprecated_hints_are_reported_for_inline_frontmatter_and_config() {
-        let root = temp_dir("deprecated-hints");
-        let snippet_path = root.join("snippets.md");
-        fs::write(
-            &snippet_path,
-            "---\nvariables:\n  local:\n    hint: guidance\n---\n\n## Demo\n\n```bash\necho <@local> <@inline:@guidance> <@global>\n```\n",
-        )
-        .unwrap();
-        let mut cfg = config(root);
-        let config_path = cfg.paths.config_file.clone();
-        cfg.variables.insert(
-            "global".to_string(),
-            crate::domain::VariableSpec {
-                hint: Some("guidance".to_string()),
-                ..Default::default()
-            },
-        );
-
-        let result = run(
-            &cfg,
-            LintOptions {
-                strict: false,
-                json: false,
-            },
-            &mut Vec::new(),
-        )
-        .unwrap();
-        let deprecated: Vec<_> = result
-            .findings
-            .iter()
-            .filter(|finding| finding.code == CODE_DEPRECATED_HINT)
-            .collect();
-
-        assert_eq!(deprecated.len(), 3, "got {:?}", result.findings);
-        let frontmatter = deprecated
-            .iter()
-            .find(|finding| finding.message.starts_with("frontmatter"))
-            .unwrap();
-        assert_eq!(frontmatter.path, snippet_path);
-        assert_eq!(frontmatter.line, Some(4));
-        let inline = deprecated
-            .iter()
-            .find(|finding| finding.message.starts_with("inline"))
-            .unwrap();
-        assert_eq!(inline.path, snippet_path);
-        assert_eq!(inline.line, Some(10));
-        assert_eq!((inline.col_start, inline.col_end), (Some(14), Some(33)));
-        assert!(inline.snippet_id.is_some());
-        let config = deprecated
-            .iter()
-            .find(|finding| finding.message.starts_with("config"))
-            .unwrap();
-        assert_eq!(config.path, config_path);
-        assert_eq!(config.line, None);
-        assert!(
-            deprecated
-                .iter()
-                .all(|finding| finding.severity == LintSeverity::Warning)
-        );
-        assert!(
-            deprecated
-                .iter()
-                .all(|finding| finding.detail.as_deref().is_some_and(|detail| {
-                    detail.contains("default_value") && detail.contains("free-form")
-                }))
-        );
-
-        cfg.lint.insert(
-            "deprecated-hint".to_string(),
-            LintRuleConfig {
-                disable: true,
-                ..Default::default()
-            },
-        );
-        let suppressed = run(
-            &cfg,
-            LintOptions {
-                strict: false,
-                json: false,
-            },
-            &mut Vec::new(),
-        )
-        .unwrap();
-        assert!(
-            suppressed
-                .findings
-                .iter()
-                .all(|finding| finding.code != CODE_DEPRECATED_HINT)
-        );
-    }
-
-    #[test]
-    fn lint_file_reports_hints_without_flagging_supported_sources() {
-        let root = temp_dir("deprecated-hints-lsp");
+    fn lint_file_accepts_supported_input_sources() {
+        let root = temp_dir("input-sources");
         let path = root.join("snippets.md");
         let cfg = config(root.clone());
-        let deprecated = "---\nvariables:\n  local:\n    hint: guidance\n---\n## Demo\n\n```bash\necho <@local> <@inline:@guidance>\n```\n";
-        let findings = lint_file(&path, &root, deprecated, &cfg);
-        assert_eq!(
-            findings
-                .iter()
-                .filter(|finding| finding.code == CODE_DEPRECATED_HINT)
-                .count(),
-            2
-        );
+        let supported = r#"---
+variables:
+  ghost:
+    default_value: value
+  editable:
+    default: one
+    suggestions: [one, two]
+---
+## Demo
 
-        let supported = "---\nvariables:\n  ghost:\n    default_value: value\n---\n## Demo\n\n```bash\necho <@free> <@ghost> <@default:?value> <@command:git branch --show-current>\n```\n";
+```bash
+echo <@free> <@ghost> <@editable> <@default:?value> <@command:git branch --show-current>
+```
+"#;
         let findings = lint_file(&path, &root, supported, &cfg);
-        assert!(
-            findings
-                .iter()
-                .all(|finding| finding.code != CODE_DEPRECATED_HINT),
-            "got {findings:?}"
-        );
+        assert!(findings.is_empty(), "got {findings:?}");
     }
 
     #[test]
@@ -1228,35 +1123,5 @@ mod dependent_tests {
         assert_eq!(found.len(), 1, "got {:?}", result.findings);
         assert!(found[0].message.contains("'x'"));
         assert!(found[0].detail.as_deref().unwrap().contains("<@x:[a,b]>"));
-    }
-
-    #[test]
-    fn hint_placeholder_is_not_a_command_and_stays_free_form_upstream() {
-        let root = temp_dir("hint-placeholder");
-        // `<@a:@echo hi>` is a hint, so it must not trip the inline-command
-        // lints, but it is still an unconstrained upstream for `:raw` splices.
-        fs::write(
-            root.join("snippets.md"),
-            "## Demo\n\n```bash\n<@a:@echo hi> <@b:?<#a:raw>>\n```\n",
-        )
-        .unwrap();
-        let result = lint(root);
-        assert!(
-            !result
-                .findings
-                .iter()
-                .any(|f| f.code == CODE_STATIC_INLINE_COMMAND
-                    || f.code == CODE_INVALID_DEPENDENT_REFERENCE),
-            "got {:?}",
-            result.findings
-        );
-        assert!(
-            result
-                .findings
-                .iter()
-                .any(|f| f.code == CODE_RAW_DEFAULT_UNTRUSTED_UPSTREAM),
-            "got {:?}",
-            result.findings
-        );
     }
 }

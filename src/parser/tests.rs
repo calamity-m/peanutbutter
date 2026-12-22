@@ -53,7 +53,7 @@ variables:
 }
 
 #[test]
-fn parses_frontmatter_variable_hint() {
+fn ignores_removed_frontmatter_field_and_keeps_supported_fields() {
     let content = r#"---
 variables:
   input:
@@ -65,13 +65,9 @@ variables:
 "#;
     let lines: Vec<&str> = content.lines().collect();
     let (fm, _) = parse_frontmatter(&lines);
-    assert_eq!(
-        fm.variables.get("input").unwrap().hint.as_deref(),
-        Some("hello")
-    );
+    assert_eq!(fm.variables["input"], Default::default());
     let path = fm.variables.get("path").unwrap();
     assert_eq!(path.default.as_deref(), Some("."));
-    assert_eq!(path.hint.as_deref(), Some("where to copy"));
 }
 
 #[test]
@@ -159,20 +155,15 @@ fn parses_all_variable_forms() {
 }
 
 #[test]
-fn parses_inline_hint_as_hint_not_command() {
-    let vars = parse_variables("echo \"<@input:@hello> world\"");
-    assert_eq!(vars.len(), 1);
-    assert_eq!(vars[0].name, "input");
-    assert_eq!(vars[0].source, VariableSource::Hint("hello".to_string()));
-}
-
-#[test]
-fn inline_hint_preserves_spaces_and_at_signs() {
-    let vars = parse_variables("git clone <@repo:@user@host: path>");
-    assert_eq!(
-        vars[0].source,
-        VariableSource::Hint("user@host: path".to_string())
-    );
+fn reserved_source_rejects_only_its_snippet_and_never_becomes_a_command() {
+    let body = "echo <@input:@hello; echo unexpected>";
+    assert!(parse_variables(body).is_empty());
+    let content =
+        format!("## Demo\n\n```bash\n{body}\n```\n## Demo\n\n```bash\necho <@ok:?yes>\n```");
+    let snippets = parse_snippets(&content.lines().collect::<Vec<_>>(), &rel("x.md"));
+    assert_eq!(snippets.len(), 1);
+    assert_eq!(snippets[0].body, "echo <@ok:?yes>");
+    assert_eq!(snippets[0].id.as_str(), "x.md#demo-1");
 }
 
 #[test]

@@ -234,10 +234,7 @@ fn inline_code_action(
     let parsed = parser::parse_file(std::path::Path::new(""), std::path::Path::new(""), content);
     let spec = parsed.frontmatter.variables.get(&name)?;
     // Inlining removes the whole spec, so only offer it when the spec is a
-    // single non-deprecated source that has an inline equivalent.
-    if spec.hint.is_some() {
-        return None;
-    }
+    // single source that has an inline equivalent.
     let source = match (
         &spec.default_value,
         &spec.command,
@@ -245,7 +242,9 @@ fn inline_code_action(
         spec.suggestions.as_slice(),
     ) {
         (Some(default), None, None, []) => format!("?{default}"),
-        (None, Some(command), None, []) => command.clone(),
+        (None, Some(command), None, []) if !command.starts_with(parser::RESERVED_SOURCE_PREFIX) => {
+            command.clone()
+        }
         // Skipped when an item can't be written inline (e.g. contains `>`).
         (None, None, None, items @ [_, ..]) => parser::format_suggestion_list(items)?,
         _ => return None,
@@ -323,15 +322,11 @@ fn inline_placeholder_at(content: &str, pos: Position) -> Option<InlinePlacehold
     None
 }
 
-/// Classify the raw text after `<@name:` the same way the parser does, for
-/// the source kinds code actions can move to and from frontmatter. Returns
-/// `None` for deprecated hints: the parser keeps them reserved, but authoring
-/// actions must not generate equivalent specs or treat their display text as
-/// an executable command.
+/// Classify movable inline sources, excluding reserved prefixes.
 fn classify_inline_source(source: &str) -> Option<(InlineSourceKind, &str)> {
     if let Some(default) = source.strip_prefix('?') {
         Some((InlineSourceKind::Default, default))
-    } else if source.starts_with('@') {
+    } else if source.starts_with(parser::RESERVED_SOURCE_PREFIX) {
         None
     } else if parser::parse_suggestion_list(source).is_some() {
         Some((InlineSourceKind::Suggestions, source))
@@ -437,7 +432,6 @@ fn spec_matches_inline(spec: &VariableSpec, inline: &InlinePlaceholder) -> bool 
             spec.default_value.as_deref() == Some(inline.value.as_str())
                 && spec.default.is_none()
                 && spec.command.is_none()
-                && spec.hint.is_none()
                 && spec.suggestions.is_empty()
         }
         InlineSourceKind::Command => {
@@ -598,11 +592,7 @@ fn replaced_spec_keys(kind: InlineSourceKind) -> &'static [&'static str] {
         // `default_value` is a source, not a composable prompt option.
         // Extracting inline `:?` must remove every mutually-exclusive field,
         // including a block-form suggestions list.
-        InlineSourceKind::Default => {
-            &["default_value", "default", "command", "hint", "suggestions"]
-        }
-        // Retained hints can compose with commands, so extraction must not
-        // silently discard their compatibility behavior.
+        InlineSourceKind::Default => &["default_value", "default", "command", "suggestions"],
         InlineSourceKind::Command => &["default", "command"],
         // An inline list shadows every other suggestion source and default,
         // so the extracted spec must not regain them.
@@ -968,7 +958,13 @@ mod code_action_tests {
     }
 
     #[test]
-    fn deprecated_hints_do_not_offer_refactor_actions() {
+    fn reserved_prefix_command_cannot_be_inlined() {
+        let content = "---\nvariables:\n  input:\n    command: '@tool'\n---\n## D\n\n```bash\n<@input>\n```\n";
+        assert!(compute_code_actions(&uri(), content, range(2, 3), &BTreeMap::new()).is_none());
+    }
+
+    #[test]
+    fn reserved_sources_cannot_be_extracted_as_commands() {
         let inline = "## D\n\n```bash\necho <@input:@hello>\n```\n";
         assert!(
             compute_code_actions_filtered(
@@ -991,37 +987,17 @@ mod code_action_tests {
         )
         .unwrap();
         assert!(action_title(&actions[0]).contains("`<@next>`"));
-
-        let frontmatter = "---\nvariables:\n  input:\n    hint: hello\n---\n## D\n\n```bash\necho <@input>\n```\n";
-        assert!(
-            compute_code_actions_filtered(
-                &uri(),
-                frontmatter,
-                range(2, 3),
-                &BTreeMap::new(),
-                Some(&[CodeActionKind::REFACTOR]),
-            )
-            .is_none()
-        );
     }
 
     #[test]
     fn extract_default_removes_mutually_exclusive_fields() {
-        let content = "---\nvariables:\n  p:\n    hint: guidance\n    default: old\n    suggestions:\n      - old\n---\n## D\n\n```bash\n<@p:?new>\n```\n";
+        let content = "---\nvariables:\n  p:\n    default: old\n    suggestions:\n      - old\n---\n## D\n\n```bash\n<@p:?new>\n```\n";
         let actions =
-            compute_code_actions(&uri(), content, range(11, 2), &BTreeMap::new()).unwrap();
+            compute_code_actions(&uri(), content, range(10, 2), &BTreeMap::new()).unwrap();
         let updated = apply_edits(content, edits(&actions[0]));
         assert!(updated.contains("default_value: new"));
-        assert!(!updated.contains("hint: guidance"));
         assert!(!updated.contains("default: old"));
         assert!(!updated.contains("- old"));
-    }
-
-    #[test]
-    fn inline_skips_spec_with_both_hint_and_default() {
-        let content =
-            "---\nvariables:\n  p:\n    default: a\n    hint: b\n---\n## D\n\n```bash\n<@p>\n```\n";
-        assert!(compute_code_actions(&uri(), content, range(2, 3), &BTreeMap::new()).is_none());
     }
 
     #[test]

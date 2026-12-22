@@ -128,11 +128,11 @@ fn emit_placeholder(line_idx: u32, line: &str, start: usize, end: usize, out: &m
                     TOK_VARIABLE,
                 );
             }
-            // Source region includes the `:` separator. A leading `?` marks a
-            // accepted ghost default and a leading `@` marks a deprecated hint
-            // (both display text, so string); anything else is a suggestion command
-            // (function).
-            let is_text = matches!(line.as_bytes().get(name_end + 1), Some(&b'?') | Some(&b'@'));
+            let source = &line[name_end + 1..inner_end];
+            if source.starts_with(crate::parser::RESERVED_SOURCE_PREFIX) {
+                return;
+            }
+            let is_text = source.starts_with('?');
             let base = if is_text { TOK_STRING } else { TOK_FUNCTION };
             emit_source_region(line_idx, line, name_end, inner_end, base, out);
         }
@@ -399,15 +399,6 @@ mod tests {
         assert!(toks.contains(&(0, 2, 4, TOK_VARIABLE)));
         // `:?.` spans columns 6..9.
         assert!(toks.contains(&(0, 6, 3, TOK_STRING)));
-    }
-
-    #[test]
-    fn hint_placeholder_is_string() {
-        // `<@input:@hello>` → name `input`, hint `@hello` typed as string.
-        let toks = absolute("<@input:@hello>");
-        assert!(toks.contains(&(0, 2, 5, TOK_VARIABLE)));
-        // `:@hello` spans columns 7..14.
-        assert!(toks.contains(&(0, 7, 7, TOK_STRING)));
     }
 
     #[test]

@@ -56,9 +56,6 @@ pub struct VariableSpec {
     pub suggestions: Vec<String>,
     /// Shell command whose stdout lines are used as suggestions.
     pub command: Option<String>,
-    /// Deprecated display-only ghost text retained for snippet compatibility.
-    /// Use [`Self::default_value`] for an accepted ghost value.
-    pub hint: Option<String>,
 }
 
 /// How a template variable `<@name[:source]>` should be filled.
@@ -76,9 +73,6 @@ pub enum VariableSource {
     /// Accepted ghost default (`<@name:?default>`); Tab materializes it and
     /// typing overrides it.
     Default(CommandTemplate),
-    /// Deprecated display-only ghost text (`<@name:@hint>`) retained for
-    /// compatibility; accepting without typing yields an empty value.
-    Hint(String),
 }
 
 /// A single `<@name[:source]>` placeholder parsed from a snippet body.

@@ -232,14 +232,6 @@ pub trait SuggestionProvider {
     ) -> Option<String> {
         None
     }
-    /// Return a deprecated display-only hint retained for compatibility,
-    /// resolving inline `<@name:@hint>` first, then file-local and config
-    /// variable specs. Hints never become the value.
-    fn hint(
-        &self,
-        variable: &Variable,
-        local_variables: &std::collections::BTreeMap<String, VariableSpec>,
-    ) -> Option<String>;
     /// Return the raw suggestion-command source for `variable`, if any, by
     /// inspecting inline source, file-local spec, and config overrides in that
     /// order. The string is the *unrendered* template — `<#...>` references
@@ -294,9 +286,7 @@ impl SuggestionProvider for SystemSuggestionProvider {
             // Static lists never execute, so `allow_commands` doesn't gate them.
             VariableSource::Suggestions(items) => Ok(items.clone()),
             VariableSource::Default(_) => Ok(Vec::new()),
-            // An inline hint only supplies ghost text; suggestions resolve
-            // exactly like a free-form placeholder.
-            VariableSource::Free | VariableSource::Hint(_) => {
+            VariableSource::Free => {
                 if let Some(config) = local_variables.get(&variable.name) {
                     if !config.suggestions.is_empty() {
                         return Ok(config.suggestions.clone());
@@ -318,24 +308,6 @@ impl SuggestionProvider for SystemSuggestionProvider {
         }
     }
 
-    fn hint(
-        &self,
-        variable: &Variable,
-        local_variables: &std::collections::BTreeMap<String, VariableSpec>,
-    ) -> Option<String> {
-        if let VariableSource::Hint(text) = &variable.source {
-            return Some(text.clone());
-        }
-        local_variables
-            .get(&variable.name)
-            .and_then(|config| config.hint.clone())
-            .or_else(|| {
-                self.variable_inputs
-                    .get(&variable.name)
-                    .and_then(|config| config.hint.clone())
-            })
-    }
-
     fn command_source(
         &self,
         variable: &Variable,
@@ -344,7 +316,7 @@ impl SuggestionProvider for SystemSuggestionProvider {
         match &variable.source {
             VariableSource::Command(cmd) => Some(cmd.clone()),
             VariableSource::Default(_) | VariableSource::Suggestions(_) => None,
-            VariableSource::Free | VariableSource::Hint(_) => {
+            VariableSource::Free => {
                 if let Some(config) = local_variables.get(&variable.name) {
                     if !config.suggestions.is_empty() {
                         return None;
@@ -377,9 +349,7 @@ impl SuggestionProvider for SystemSuggestionProvider {
             VariableSource::Default(_)
             | VariableSource::Command(_)
             | VariableSource::Suggestions(_) => None,
-            // A reusable-spec default still pre-fills a hint placeholder; the
-            // hint only shows once the buffer is cleared.
-            VariableSource::Free | VariableSource::Hint(_) => local_variables
+            VariableSource::Free => local_variables
                 .get(&variable.name)
                 .and_then(|config| config.default.clone())
                 .or_else(|| {

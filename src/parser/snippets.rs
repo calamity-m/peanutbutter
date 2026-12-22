@@ -1,7 +1,7 @@
 use crate::domain::{Snippet, SnippetId};
 use std::path::Path;
 
-use super::variables::parse_variables;
+use super::variables::checked_variables;
 
 enum State {
     Scanning,
@@ -96,7 +96,7 @@ pub(super) fn parse_snippets(lines: &[&str], relative_path: &Path) -> Vec<Snippe
                     let description = std::mem::take(description);
                     let language = std::mem::take(language);
                     let body = std::mem::take(body);
-                    out.push(build_snippet(
+                    out.extend(build_snippet(
                         relative_path,
                         heading,
                         description,
@@ -167,23 +167,23 @@ fn build_snippet(
     body: Vec<String>,
     language: Option<String>,
     seen_slugs: &mut std::collections::HashMap<String, usize>,
-) -> Snippet {
+) -> Option<Snippet> {
     let description = description.join("\n").trim().to_string();
     let body = body.join("\n");
-    let variables = parse_variables(&body);
-
+    // Reserve the slug even for rejected bodies so later IDs stay stable.
     let slug = next_slug(&heading, seen_slugs);
+    let variables = checked_variables(&body)?;
 
     let relative_display = relative_path.to_string_lossy().replace('\\', "/");
     let id = SnippetId::new(&relative_display, &slug);
-    Snippet {
+    Some(Snippet {
         id,
         name: heading,
         description,
         body,
         variables,
         language,
-    }
+    })
 }
 
 pub(super) fn next_slug(

@@ -4,7 +4,14 @@ use crate::domain::{Variable, VariableSource};
 /// of first appearance. Malformed or unterminated placeholders are silently
 /// skipped. Duplicates are preserved here; callers that need unique variables
 /// should use [`crate::execute::prompt::unique_variables`].
+/// A reserved source invalidates the whole body and returns no variables.
 pub fn parse_variables(body: &str) -> Vec<Variable> {
+    checked_variables(body).unwrap_or_default()
+}
+
+/// Reserved sources must never fall through to shell commands or leave raw
+/// placeholder text in a command selected for insertion.
+pub(super) fn checked_variables(body: &str) -> Option<Vec<Variable>> {
     let mut out = Vec::new();
     let bytes = body.as_bytes();
     let mut i = 0;
@@ -13,6 +20,12 @@ pub fn parse_variables(body: &str) -> Vec<Variable> {
             let start = i + 2;
             if let Some(end) = find_placeholder_end(body, start) {
                 let inner = &body[start..end];
+                if inner
+                    .split_once(':')
+                    .is_some_and(|(_, source)| source.starts_with(super::RESERVED_SOURCE_PREFIX))
+                {
+                    return None;
+                }
                 if let Some(var) = parse_variable_inner(inner) {
                     out.push(var);
                 }
@@ -22,7 +35,7 @@ pub fn parse_variables(body: &str) -> Vec<Variable> {
         }
         i += 1;
     }
-    out
+    Some(out)
 }
 
 /// Scan forward from `start` in `src` to find the `>` that closes a `<@...>`
@@ -85,10 +98,6 @@ fn parse_variable_inner(inner: &str) -> Option<Variable> {
                         vec![crate::syntax::Fragment::Literal(default.to_string())]
                     });
                 VariableSource::Default(template)
-            } else if let Some(hint) = rest.strip_prefix('@') {
-                // Deprecated hints must remain reserved during the compatibility
-                // period rather than falling through to executable commands.
-                VariableSource::Hint(hint.to_string())
             } else if let Some(list) = parse_suggestion_list(rest) {
                 // Checked before the command fallback: a source shaped like
                 // `[ ... ]` is a static list, never a shell test.
