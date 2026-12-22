@@ -160,9 +160,11 @@ error_fg = "red"
 # cycle_mode = ["ctrl+t", "f2"]  # fuzzy -> browse -> tags -> fuzzy
 # edit = ["ctrl+e"]              # open the selected snippet in $EDITOR
 # delete = ["ctrl+x"]            # delete the selected snippet (press again to confirm)
-# preview_down = ["ctrl+j", "ctrl+down"]
-# preview_up = ["ctrl+k", "ctrl+up"]
+# preview_down = ["ctrl+j", "ctrl+down", "pagedown"]
+# preview_up = ["ctrl+k", "ctrl+up", "pageup"]
 #
+# To page the list instead, remove pageup/pagedown from the preview bindings
+# above and bind them to page_up/page_down in the desired modes below.
 # [keybinds.execute.fuzzy]
 # accept = ["enter"]
 # backspace = ["backspace"]
@@ -170,8 +172,8 @@ error_fg = "red"
 # cursor_right = ["right"]
 # move_up = ["up"]
 # move_down = ["down"]
-# page_up = ["pageup"]
-# page_down = ["pagedown"]
+# page_up = []
+# page_down = []
 #
 # [keybinds.execute.browse]
 # accept_or_open = ["enter"]     # open directory or accept snippet
@@ -179,8 +181,8 @@ error_fg = "red"
 # complete = ["tab"]             # complete the browse filter/path
 # move_up = ["up"]
 # move_down = ["down"]
-# page_up = ["pageup"]
-# page_down = ["pagedown"]
+# page_up = []
+# page_down = []
 #
 # [keybinds.execute.tags]
 # accept_or_drill = ["enter"]    # drill into a tag or accept a snippet
@@ -189,8 +191,8 @@ error_fg = "red"
 # cursor_right = ["right"]
 # move_up = ["up"]
 # move_down = ["down"]
-# page_up = ["pageup"]
-# page_down = ["pagedown"]
+# page_up = []
+# page_down = []
 # return_to_tags = ["esc"]       # leave tag drill
 #
 # [keybinds.execute.prompt]

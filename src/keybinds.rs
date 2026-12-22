@@ -252,8 +252,8 @@ keymap_actions!(
         CycleMode => "cycle_mode", ["ctrl+t", "f2"];
         Edit => "edit", ["ctrl+e"];
         Delete => "delete", ["ctrl+x"];
-        PreviewDown => "preview_down", ["ctrl+j", "ctrl+down"];
-        PreviewUp => "preview_up", ["ctrl+k", "ctrl+up"];
+        PreviewDown => "preview_down", ["ctrl+j", "ctrl+down", "pagedown"];
+        PreviewUp => "preview_up", ["ctrl+k", "ctrl+up", "pageup"];
     }
 );
 
@@ -266,8 +266,8 @@ keymap_actions!(
         CursorRight => "cursor_right", ["right"];
         MoveUp => "move_up", ["up"];
         MoveDown => "move_down", ["down"];
-        PageUp => "page_up", ["pageup"];
-        PageDown => "page_down", ["pagedown"];
+        PageUp => "page_up", [];
+        PageDown => "page_down", [];
     }
 );
 
@@ -281,8 +281,8 @@ keymap_actions!(
         CursorRight => "cursor_right", ["right"];
         MoveUp => "move_up", ["up"];
         MoveDown => "move_down", ["down"];
-        PageUp => "page_up", ["pageup"];
-        PageDown => "page_down", ["pagedown"];
+        PageUp => "page_up", [];
+        PageDown => "page_down", [];
     }
 );
 
@@ -295,8 +295,8 @@ keymap_actions!(
         CursorRight => "cursor_right", ["right"];
         MoveUp => "move_up", ["up"];
         MoveDown => "move_down", ["down"];
-        PageUp => "page_up", ["pageup"];
-        PageDown => "page_down", ["pagedown"];
+        PageUp => "page_up", [];
+        PageDown => "page_down", [];
         ReturnToTags => "return_to_tags", ["esc"];
     }
 );
@@ -1095,16 +1095,16 @@ accept = "enter"
 [keybinds.execute.select]
 cycle_mode = ["ctrl+t", "f2"]
 edit = ["ctrl+e"]
-preview_down = ["ctrl+j", "ctrl+down"]
-preview_up = ["ctrl+k", "ctrl+up"]
+preview_down = ["ctrl+j", "ctrl+down", "pagedown"]
+preview_up = ["ctrl+k", "ctrl+up", "pageup"]
 cancel_or_back = ["esc"]
 
 [keybinds.execute.fuzzy]
 accept = ["enter"]
 move_up = ["up"]
 move_down = ["down"]
-page_up = ["pageup"]
-page_down = ["pagedown"]
+page_up = []
+page_down = []
 
 [keybinds.execute.prompt]
 accept = ["enter"]
